@@ -5,17 +5,44 @@ import hmac
 import json
 import os
 import sqlite3
+import uuid
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-TIERS = {"divin", "tres-bon", "bien", "moyen", "bof"}
+TIERS = ("divin", "tres-bon", "bien", "moyen", "bof")
 ASSETS = {
     "/": ("index.html", "text/html"),
     "/style.css": ("style.css", "text/css"),
     "/app.js": ("app.js", "text/javascript"),
 }
+
+
+def majority_order(votes):
+    # Best first. With an even number of votes, take the less favourable median.
+    grades = sorted(TIERS.index(tier) for tier in votes)
+    order = []
+    while grades:
+        order.append(grades.pop(len(grades) // 2))
+    return order
+
+
+def get_ranking(db):
+    restaurants = []
+    for restaurant_id, name, original in db.execute("SELECT id, name, tier FROM restaurants ORDER BY id"):
+        votes = [row[0] for row in db.execute(
+            "SELECT tier FROM votes WHERE restaurant_id = ?", (restaurant_id,)
+        )]
+        order = majority_order(votes or [original])
+        restaurants.append((order, {
+            "id": restaurant_id,
+            "name": name,
+            "tier": TIERS[order[0]],
+            "counts": {tier: votes.count(tier) for tier in TIERS},
+        }))
+    restaurants.sort(key=lambda entry: entry[0])
+    return [restaurant for _, restaurant in restaurants]
 
 
 class RankingHandler(BaseHTTPRequestHandler):
@@ -33,8 +60,8 @@ class RankingHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/restaurants":
             with closing(sqlite3.connect(self.server.database)) as db:
-                rows = db.execute("SELECT name, tier FROM restaurants ORDER BY id").fetchall()
-            self.send_json(200, [{"name": name, "tier": tier} for name, tier in rows])
+                restaurants = get_ranking(db)
+            self.send_json(200, restaurants)
             return
         asset = ASSETS.get(self.path)
         if asset is None:
@@ -44,7 +71,7 @@ class RankingHandler(BaseHTTPRequestHandler):
         self.send_content(200, content_type, (ROOT / filename).read_bytes())
 
     def do_POST(self):
-        if self.path != "/api/restaurants":
+        if self.path not in ("/api/restaurants", "/api/votes"):
             self.send_error(404)
             return
         try:
@@ -70,51 +97,72 @@ class RankingHandler(BaseHTTPRequestHandler):
         ):
             self.send_json(403, {"error": "Le mot de passe est incorrect."})
             return
-        name = data.get("name")
-        if not isinstance(name, str):
-            self.send_json(400, {"error": "Saisis un nom de 1 à 100 caractères."})
-            return
-        name = name.strip()
-        if name.startswith("/supprimer"):
-            command, separator, target = name.partition(" ")
-            target = target.strip()
-            if command != "/supprimer" or not separator or not 1 <= len(target) <= 100:
-                self.send_json(400, {"error": "Utilise la commande /supprimer suivie du nom exact."})
+        command = None
+        name = None
+        if self.path == "/api/restaurants":
+            name = data.get("name")
+            if not isinstance(name, str):
+                self.send_json(400, {"error": "Saisis un nom de restaurant."})
+                return
+            name = name.strip()
+            if name.startswith(("/supprimer", "/modifier")):
+                command, _, name = name.partition(" ")
+                name = name.strip()
+                if command not in ("/supprimer", "/modifier") or not name:
+                    self.send_json(400, {"error": "Indique le nom exact après /modifier ou /supprimer."})
+                    return
+            if not 1 <= len(name) <= 100:
+                self.send_json(400, {"error": "Saisis un nom de 1 à 100 caractères."})
                 return
             try:
-                target.encode("utf-8")
+                name.encode("utf-8")
             except UnicodeError:
                 self.send_json(400, {"error": "Le nom contient des caractères invalides."})
                 return
-            with closing(sqlite3.connect(self.server.database)) as db, db:
-                db.execute("BEGIN IMMEDIATE")
-                matches = db.execute(
-                    "SELECT id FROM restaurants WHERE name = ?", (target,)
-                ).fetchall()
+
+        tier = data.get("tier")
+        if command != "/supprimer":
+            if tier not in TIERS:
+                self.send_json(400, {"error": "Choisis une catégorie du classement."})
+                return
+            try:
+                voter = uuid.UUID(str(data.get("voter"))).hex
+            except ValueError:
+                self.send_json(400, {"error": "Identifiant de vote invalide."})
+                return
+        with closing(sqlite3.connect(self.server.database)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            if command:
+                matches = db.execute("SELECT id FROM restaurants WHERE name = ?", (name,)).fetchall()
                 if not matches:
                     self.send_json(404, {"error": "Aucun restaurant ne porte exactement ce nom."})
                     return
                 if len(matches) > 1:
-                    self.send_json(409, {"error": "Plusieurs restaurants portent ce nom. Renomme les doublons avant de supprimer."})
+                    self.send_json(409, {"error": "Plusieurs restaurants portent ce nom."})
                     return
-                db.execute("DELETE FROM restaurants WHERE id = ?", (matches[0][0],))
-            self.send_json(200, {"deleted": target})
-            return
-        if not 1 <= len(name) <= 100:
-            self.send_json(400, {"error": "Saisis un nom de 1 à 100 caractères."})
-            return
-        tier = data.get("tier")
-        if not isinstance(tier, str) or tier not in TIERS:
-            self.send_json(400, {"error": "Choisis une catégorie du classement."})
-            return
-        try:
-            name.encode("utf-8")
-        except UnicodeError:
-            self.send_json(400, {"error": "Le nom contient des caractères invalides."})
-            return
-        with closing(sqlite3.connect(self.server.database)) as db, db:
-            db.execute("INSERT INTO restaurants (name, tier) VALUES (?, ?)", (name, tier))
-        self.send_json(201, {"name": name, "tier": tier})
+                restaurant_id = matches[0][0]
+                if command == "/supprimer":
+                    db.execute("DELETE FROM votes WHERE restaurant_id = ?", (restaurant_id,))
+                    db.execute("DELETE FROM restaurants WHERE id = ?", (restaurant_id,))
+                    db.commit()
+                    self.send_json(200, {"deleted": name})
+                    return
+            elif name:
+                restaurant_id = db.execute(
+                    "INSERT INTO restaurants (name, tier) VALUES (?, ?)", (name, tier)
+                ).lastrowid
+            else:
+                restaurant_id = data.get("id")
+                if type(restaurant_id) is not int or not 0 < restaurant_id < 2**63 or not db.execute(
+                    "SELECT 1 FROM restaurants WHERE id = ?", (restaurant_id,)
+                ).fetchone():
+                    self.send_json(404, {"error": "Restaurant introuvable."})
+                    return
+            db.execute("""
+                INSERT INTO votes (restaurant_id, voter, tier) VALUES (?, ?, ?)
+                ON CONFLICT (restaurant_id, voter) DO UPDATE SET tier = excluded.tier
+            """, (restaurant_id, voter, tier))
+        self.send_json(201 if name and not command else 200, {"id": restaurant_id, "name": name, "tier": tier})
 
 
 def main():
@@ -128,6 +176,12 @@ def main():
             id INTEGER PRIMARY KEY,
             name TEXT NOT NULL,
             tier TEXT NOT NULL
+        )""")
+        db.execute("""CREATE TABLE IF NOT EXISTS votes (
+            restaurant_id INTEGER NOT NULL REFERENCES restaurants(id),
+            voter TEXT NOT NULL,
+            tier TEXT NOT NULL,
+            PRIMARY KEY (restaurant_id, voter)
         )""")
     with ThreadingHTTPServer((args.host, args.port), RankingHandler) as server:
         server.database = args.database

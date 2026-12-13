@@ -83,3 +83,23 @@ li { padding: .25rem .55rem; background: #fff4f8; border-radius: .4rem; overflow
   .donut { display: none; }
   form { grid-template-columns: 1fr; }
 }
+
+[hidden] { display: none; }
+h2 { overflow-wrap: anywhere; }
+#ranking li { padding: 0; }
+#ranking button { background: #fff4f8; color: inherit; max-width: 100%; overflow-wrap: anywhere; }
+#ranking button:hover { background: var(--color); }
+#cancel { margin-top: .75rem; background: transparent; color: inherit; }
+#results { margin-bottom: 1rem; font-size: .9rem; }
+#results div {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr 2rem;
+  align-items: center;
+  gap: .5rem;
+  padding: .3rem;
+}
+#results span { height: 1rem; background: var(--color); border-radius: .3rem; }
+.median { background: white; font-weight: 800; border-radius: .4rem; }
+@media (min-width: 48.01rem) {
+  #results:not([hidden]) + form { grid-template-columns: 2fr 1fr auto; }
+}

@@ -1,0 +1,5 @@
+.git
+.gitignore
+.env
+*.sqlite3*
+__pycache__

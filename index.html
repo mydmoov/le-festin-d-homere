@@ -20,18 +20,14 @@
 
     <section class="add" aria-labelledby="add-title">
       <h2 id="add-title">Ajouter un restaurant</h2>
+      <div id="results" hidden></div>
       <form id="restaurant-form">
         <label>Nom du restaurant
-          <input name="name" placeholder="Ex. Chez Mario" maxlength="100" required>
+          <input name="name" placeholder="Ex. Chez Mario" maxlength="111" required>
         </label>
-        <label>Catégorie
+        <label>Ton avis
           <select name="tier">
             <option value="" selected disabled>Choisir une catégorie</option>
-            <option value="divin">★ Divin</option>
-            <option value="tres-bon">😋 Très bon</option>
-            <option value="bien">👍 Bien</option>
-            <option value="moyen">😐 Moyen</option>
-            <option value="bof">🙃 Bof</option>
           </select>
         </label>
         <label>Mot de passe
@@ -39,20 +35,23 @@
         </label>
         <button type="submit">Ajouter</button>
       </form>
+      <button id="cancel" hidden>Annuler le vote</button>
       <p id="form-status" role="status"></p>
     </section>
 
     <section aria-labelledby="ranking-title">
       <h2 id="ranking-title">Le classement</h2>
+      <p>Clique sur un resto pour voir les avis et voter. La mention médiane détermine sa catégorie.</p>
+      <p id="vote-status" role="status"></p>
       <p id="ranking-status" role="status">Chargement du classement…</p>
       <table id="ranking" aria-labelledby="ranking-title" hidden>
         <thead><tr><th scope="col">Catégorie</th><th scope="col">Restaurants</th></tr></thead>
         <tbody>
-          <tr data-tier="divin"><th scope="row"><span aria-hidden="true">★</span> Divin</th><td><ul></ul></td></tr>
-          <tr data-tier="tres-bon"><th scope="row">😋 Très bon</th><td><ul></ul></td></tr>
-          <tr data-tier="bien"><th scope="row">👍 Bien</th><td><ul></ul></td></tr>
-          <tr data-tier="moyen"><th scope="row">😐 Moyen</th><td><ul></ul></td></tr>
-          <tr data-tier="bof"><th scope="row">🙃 Bof</th><td><ul></ul></td></tr>
+          <tr data-tier="divin"><th scope="row">🍩 Donut d’or</th><td><ul></ul></td></tr>
+          <tr data-tier="tres-bon"><th scope="row">🤤 Mmm… encore !</th><td><ul></ul></td></tr>
+          <tr data-tier="bien"><th scope="row">😋 Ça régale</th><td><ul></ul></td></tr>
+          <tr data-tier="moyen"><th scope="row">😐 Ça dépanne</th><td><ul></ul></td></tr>
+          <tr data-tier="bof"><th scope="row">🤦 D’oh !</th><td><ul></ul></td></tr>
         </tbody>
       </table>
     </section>
