@@ -1,0 +1,29 @@
+services:
+  app:
+    build: .
+    container_name: le-festin-homere
+    restart: unless-stopped
+    environment:
+      HOMERE_ADD_PASSWORD: ${HOMERE_ADD_PASSWORD:?Define HOMERE_ADD_PASSWORD in .env}
+    volumes:
+      - restaurants_data:/data
+    networks:
+      - npm
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/restaurants', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  restaurants_data:
+
+networks:
+  npm:
+    external: true
+    name: ${NPM_DOCKER_NETWORK:?Define NPM_DOCKER_NETWORK in .env}

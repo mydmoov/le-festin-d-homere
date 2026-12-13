@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Le Festin d’Homère 🍩</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="hero">
+      <div>
+        <p class="team"><span aria-hidden="true">🏠</span> Équipe Homère</p>
+        <h1>Le Festin<br>d’Homère <span aria-hidden="true">🍩</span></h1>
+        <p class="intro">Le classement des restos testés par l’équipe.</p>
+      </div>
+      <div class="donut" aria-hidden="true">🍩</div>
+    </header>
+
+    <section class="add" aria-labelledby="add-title">
+      <h2 id="add-title">Ajouter un restaurant</h2>
+      <form id="restaurant-form">
+        <label>Nom du restaurant
+          <input name="name" placeholder="Ex. Chez Mario" maxlength="100" required>
+        </label>
+        <label>Catégorie
+          <select name="tier">
+            <option value="" selected disabled>Choisir une catégorie</option>
+            <option value="divin">★ Divin</option>
+            <option value="tres-bon">😋 Très bon</option>
+            <option value="bien">👍 Bien</option>
+            <option value="moyen">😐 Moyen</option>
+            <option value="bof">🙃 Bof</option>
+          </select>
+        </label>
+        <label>Mot de passe
+          <input type="password" name="password" autocomplete="off" required>
+        </label>
+        <button type="submit">Ajouter</button>
+      </form>
+      <p id="form-status" role="status"></p>
+    </section>
+
+    <section aria-labelledby="ranking-title">
+      <h2 id="ranking-title">Le classement</h2>
+      <p id="ranking-status" role="status">Chargement du classement…</p>
+      <table id="ranking" aria-labelledby="ranking-title" hidden>
+        <thead><tr><th scope="col">Catégorie</th><th scope="col">Restaurants</th></tr></thead>
+        <tbody>
+          <tr data-tier="divin"><th scope="row"><span aria-hidden="true">★</span> Divin</th><td><ul></ul></td></tr>
+          <tr data-tier="tres-bon"><th scope="row">😋 Très bon</th><td><ul></ul></td></tr>
+          <tr data-tier="bien"><th scope="row">👍 Bien</th><td><ul></ul></td></tr>
+          <tr data-tier="moyen"><th scope="row">😐 Moyen</th><td><ul></ul></td></tr>
+          <tr data-tier="bof"><th scope="row">🙃 Bof</th><td><ul></ul></td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>
